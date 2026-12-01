@@ -7,6 +7,7 @@ import '../models/upload_media_item.dart';
 import '../services/api_service.dart';
 import '../services/drag_drop.dart';
 import '../services/video_player.dart';
+import 'payment_page.dart';
 
 class AddPage extends StatefulWidget {
   final VoidCallback? onPostCreated;
@@ -216,6 +217,15 @@ class _AddPageState extends State<AddPage> {
     );
   }
 
+  bool get _requiresPayment {
+    return _selectedCategory == 'Ads & Marketing' && !ApiService().isAdmin;
+  }
+
+  double get _marketingFee {
+    final hasVideo = _selectedMedia.any((m) => m.isVideo);
+    return hasVideo ? 7.99 : 4.99;
+  }
+
   // ─── Publish ──────────────────────────────────────────────────────────────
 
   Future<void> _publishPost() async {
@@ -231,6 +241,26 @@ class _AddPageState extends State<AddPage> {
         const SnackBar(backgroundColor: Colors.orange, content: Text('Please add at least one image or video')),
       );
       return;
+    }
+
+    if (_requiresPayment) {
+      final firstItem = _selectedMedia.first;
+      final hasVideo = _selectedMedia.any((m) => m.isVideo);
+      final paid = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PaymentPage(
+            pinTitle: title,
+            mediaCount: _selectedMedia.length,
+            hasVideo: hasVideo,
+            previewUrl: firstItem.dataUrl ?? firstItem.url,
+            previewBytes: firstItem.bytes,
+            amount: _marketingFee,
+          ),
+        ),
+      );
+      if (paid != true) return;
+      if (!mounted) return;
     }
 
     setState(() => _isLoading = true);
@@ -1041,20 +1071,28 @@ class _AddPageState extends State<AddPage> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
+                color: ApiService().isAdmin ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFDE68A)),
+                border: Border.all(
+                  color: ApiService().isAdmin ? const Color(0xFFA7F3D0) : const Color(0xFFFDE68A),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.campaign_rounded, color: Color(0xFFD97706), size: 20),
+                  Icon(
+                    ApiService().isAdmin ? Icons.verified_user_rounded : Icons.campaign_rounded,
+                    color: ApiService().isAdmin ? const Color(0xFF059669) : const Color(0xFFD97706),
+                    size: 20,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Marketing Pin: This post will be highlighted in the compact Sponsored showcase (Pinterest/Pixiv style) on the home feed.',
+                      ApiService().isAdmin
+                          ? 'Admin Privilege: Ads & Marketing posts are free for administrators and will appear in the Sponsored showcase.'
+                          : 'Marketing Pin (\$${_marketingFee.toStringAsFixed(2)}): This post will be highlighted in the compact Sponsored showcase (Pinterest/Pixiv style) on the home feed. Payment via PayPal, Debit, or Credit Card is required.',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: const Color(0xFF92400E),
+                        color: ApiService().isAdmin ? const Color(0xFF065F46) : const Color(0xFF92400E),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1121,6 +1159,8 @@ class _AddPageState extends State<AddPage> {
     String label;
     if (_isLoading) {
       label = 'Publishing...';
+    } else if (_requiresPayment) {
+      label = 'Proceed to Payment (\$${_marketingFee.toStringAsFixed(2)})';
     } else if (hasVideo) {
       label = 'Publish Video Pin';
     } else if (count > 1) {
@@ -1135,7 +1175,12 @@ class _AddPageState extends State<AddPage> {
       onPressed: _isLoading ? null : _publishPost,
       icon: _isLoading
           ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-          : Icon(hasVideo ? Icons.videocam_rounded : Icons.publish_rounded, size: 20),
+          : Icon(
+              _requiresPayment
+                  ? Icons.payment_rounded
+                  : (hasVideo ? Icons.videocam_rounded : Icons.publish_rounded),
+              size: 20,
+            ),
       label: Text(label, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700)),
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFFE60023),
