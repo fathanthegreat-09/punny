@@ -460,7 +460,11 @@ class ApiService {
   // Base URL calculation based on platform
   String get baseUrl {
     if (kIsWeb) {
-      return 'http://localhost:5000';
+      final host = Uri.base.host;
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'http://localhost:5000';
+      }
+      return ''; // Same-origin on Vercel / production web
     } else if (defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2:5000';
     } else {

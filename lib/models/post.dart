@@ -1,5 +1,17 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+String _resolveUploadsBaseUrl() {
+  if (kIsWeb) {
+    final host = Uri.base.host;
+    if (host == 'localhost' || host == '127.0.0.1') {
+      return 'http://localhost:5000';
+    }
+    return '';
+  }
+  return 'http://localhost:5000';
+}
 
 class Post {
   final String id;
@@ -73,14 +85,16 @@ class Post {
     String primaryUrl = json['imageUrl']?.toString() ??
         (parsedUrls.isNotEmpty ? parsedUrls.first : '');
 
-    // Format relative uploads path to absolute URL
+    final uploadsBase = _resolveUploadsBaseUrl();
+
+    // Format relative uploads path to absolute URL (when running locally)
     if (primaryUrl.startsWith('/uploads/')) {
-      primaryUrl = 'http://localhost:5000$primaryUrl';
+      primaryUrl = '$uploadsBase$primaryUrl';
     }
 
     parsedUrls = parsedUrls.map((u) {
       if (u.startsWith('/uploads/')) {
-        return 'http://localhost:5000$u';
+        return '$uploadsBase$u';
       }
       return u;
     }).toList();
@@ -91,7 +105,7 @@ class Post {
 
     String? video = json['videoUrl']?.toString();
     if (video != null && video.startsWith('/uploads/')) {
-      video = 'http://localhost:5000$video';
+      video = '$uploadsBase$video';
     }
 
     final rawVideos = json['videoUrls'];
@@ -101,7 +115,7 @@ class Post {
     }
     parsedVideos = parsedVideos.map((v) {
       if (v.startsWith('/uploads/')) {
-        return 'http://localhost:5000$v';
+        return '$uploadsBase$v';
       }
       return v;
     }).toList();

@@ -15,9 +15,10 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-// Ensure upload & data directories exist
-const uploadDir = path.join(__dirname, 'uploads');
-const dataDir = path.join(__dirname, 'data');
+// Ensure upload & data directories exist (use /tmp on Vercel serverless)
+const isVercel = Boolean(process.env.VERCEL);
+const uploadDir = isVercel ? path.join('/tmp', 'uploads') : path.join(__dirname, 'uploads');
+const dataDir = isVercel ? path.join('/tmp', 'data') : path.join(__dirname, 'data');
 const postsFilePath = path.join(dataDir, 'posts.json');
 
 if (!fs.existsSync(uploadDir)) {
@@ -781,6 +782,15 @@ app.post('/api/posts/:id/comment', async (req, res) => {
   }
 });
 
+// Root route (prevents "Cannot GET /" if backend is accessed directly)
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Punny Express API is running!',
+    endpoints: ['/api/health', '/api/posts']
+  });
+});
+
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error('Server error:', err);
@@ -790,12 +800,16 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start listening
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`===============================================`);
-  console.log(` Punny Express Server is running with Aiven DB!`);
-  console.log(` Port: ${PORT}`);
-  console.log(` Health check: http://localhost:${PORT}/api/health`);
-  console.log(` Posts API:    http://localhost:${PORT}/api/posts`);
-  console.log(`===============================================`);
-});
+// Start listening only when run directly (not when imported by Vercel serverless)
+if (require.main === module) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`===============================================`);
+    console.log(` Punny Express Server is running with Aiven DB!`);
+    console.log(` Port: ${PORT}`);
+    console.log(` Health check: http://localhost:${PORT}/api/health`);
+    console.log(` Posts API:    http://localhost:${PORT}/api/posts`);
+    console.log(`===============================================`);
+  });
+}
+
+module.exports = app;
